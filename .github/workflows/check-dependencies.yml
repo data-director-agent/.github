@@ -1,0 +1,23 @@
+name: Check dependencies
+
+# Refuses a pull request that adds a dependency with a known advisory of moderate severity or
+# worse. It reads the dependency graph's diff through the API, so nothing is checked out, and the
+# caller's repository needs its dependency graph on. It is skipped outside pull requests: use
+# audit-python.yml on a schedule for advisories published later.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: never

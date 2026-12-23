@@ -1,0 +1,38 @@
+name: Audit Python dependencies
+
+# Every dependency locked in the caller's uv.lock against the advisory databases. Call it on a
+# schedule and when uv.lock changes on main, not on every pull request: a newly published advisory
+# should be fixed promptly, but it should not fail a pull request that did not cause it.
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The folder that holds uv.lock
+        type: string
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: pip-audit (uv.lock)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      # The caller's own packages may not be on PyPI, so they are left out of the export.
+      - run: >-
+          uv export --frozen --all-packages --all-extras --all-groups --no-emit-workspace
+          --output-file "$RUNNER_TEMP/requirements.txt"
+      - run: >-
+          uvx pip-audit --requirement "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip
+          --progress-spinner off

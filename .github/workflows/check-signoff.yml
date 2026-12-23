@@ -1,0 +1,59 @@
+name: Check sign-off
+
+# Checks the Developer Certificate of Origin sign-off of a pull request (scripts/check_signoff.py,
+# CONTRIBUTING.md). A person signs off in the description, or implicitly by opening the pull request
+# from their own account, which passes with a notice naming them. A coding agent may only co-author.
+# A problem is a warning on the pull request, not a failure, so a reviewer asks for a sign-off
+# before merging. Call it on pull_request with the types opened, edited, reopened and synchronize,
+# so that it runs again when the description is edited. In a merge queue the job is skipped.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  signoff:
+    name: Developer Certificate of Origin
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      # The script comes from the commit of this repository that the caller pinned.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shared
+          persist-credentials: false
+          sparse-checkout: scripts/check_signoff.py
+          sparse-checkout-cone-mode: false
+      # The title, description and author are untrusted input, so they reach the script through the
+      # environment, never interpolated into the shell. The script's 'notice: ' lines are notices,
+      # the rest warnings; the step passes whatever the script finds.
+      - name: A human signs off and no agent does
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/body.md"
+          python3 .shared/scripts/check_signoff.py "$BASE_SHA" "$HEAD_SHA" \
+            --body-file "$RUNNER_TEMP/body.md" --title "$TITLE" --author "$AUTHOR" \
+            | while IFS= read -r line; do
+                case "$line" in
+                  "notice: "*) echo "::notice::${line#notice: }" ;;
+                  *) echo "::warning::$line" ;;
+                esac
+              done
+          status="${PIPESTATUS[0]}"
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::The DCO sign-off check found problems (exit $status); see the warnings above. This does not fail CI."
+          fi

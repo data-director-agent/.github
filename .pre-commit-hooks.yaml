@@ -1,0 +1,15 @@
+# The checks a contributor can run before pushing, for another repository's .pre-commit-config.yaml
+# (README.md, "Shared checks").
+- id: check-names
+  name: commit subject is a Conventional Commit
+  description: Holds a commit's subject to the rule for pull request titles.
+  entry: scripts/check_names.py --message-file
+  language: script
+  stages: [commit-msg]
+- id: check-todos
+  name: to-do markers name an issue
+  description: Pass --exclude and paths in args to leave files and folders out.
+  entry: scripts/check_todos.py
+  language: script
+  pass_filenames: false
+  always_run: true

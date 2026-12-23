@@ -1,0 +1,22 @@
+name: Dependency audit
+
+# Tries audit-python.yml on the small package in tests/python-package when either changes.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/audit.yml
+      - .github/workflows/audit-python.yml
+      - tests/python-package/uv.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    uses: ./.github/workflows/audit-python.yml # zizmor: ignore[self-repository]
+    with:
+      working-directory: tests/python-package
