@@ -5,6 +5,10 @@ A reference implementation of the [Data Director Agentic AI Blueprint](https://w
 ## Repositories
 
 - **[Data Director](https://github.com/data-director-agent/data-director)** — the reference implementation
+- **[Agent Skills](https://github.com/data-director-agent/skills)** — A community-curated collection of AI agent skills for research data stewardship.
+
+### Training resources
+
 - [Workshop materials](https://github.com/data-director-agent/data-director-workshop) — for practical activities and discussion on agentic data stewardship
 - [Sample data](https://github.com/data-director-agent/sample-data) — synthetic data sets for testing purposes
 
