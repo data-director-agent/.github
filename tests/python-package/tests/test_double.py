@@ -1,0 +1,5 @@
+from example_package import double
+
+
+def test_double() -> None:
+    assert double(2) == 4

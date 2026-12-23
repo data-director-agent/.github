@@ -1,0 +1,27 @@
+# Weekly version updates, only to releases at least a week old, so a compromised release has time to
+# be noticed and withdrawn. Every repository that calls the shared workflows runs what they pin.
+# Security updates are separate and immediate (repository settings).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      hooks:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

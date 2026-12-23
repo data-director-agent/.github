@@ -1,0 +1,55 @@
+name: CI
+
+# This repository's own checks. It calls every shared workflow as another repository would, so a
+# change to one is tried here before anyone pins it; audit.yml calls the one left out. The Python
+# workflow runs on the small package in tests/python-package. The jobs use './...' because actionlint
+# 1.7.12 does not read the '$/...' that zizmor prefers.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hooks:
+    name: Pre-commit hooks and script tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uvx pre-commit run --all-files --show-diff-on-failure
+      # The oldest Python the scripts support, and a current one.
+      - run: uvx --python 3.10 --with pyyaml pytest scripts
+      - run: uvx --python 3.14 --with pyyaml pytest scripts
+
+  names:
+    uses: ./.github/workflows/check-names.yml # zizmor: ignore[self-repository]
+  signoff:
+    uses: ./.github/workflows/check-signoff.yml # zizmor: ignore[self-repository]
+  workflows:
+    uses: ./.github/workflows/check-workflows.yml # zizmor: ignore[self-repository]
+  dependencies:
+    uses: ./.github/workflows/check-dependencies.yml # zizmor: ignore[self-repository]
+  documents:
+    uses: ./.github/workflows/check-documents.yml # zizmor: ignore[self-repository]
+    with:
+      # This repository has no citation file, and its to-do check must name the marker.
+      # The planning guide has a marker with no issue yet.
+      citation: false
+      todos-exclude: scripts PLANNING.md
+  python:
+    uses: ./.github/workflows/python.yml # zizmor: ignore[self-repository]
+    with:
+      working-directory: tests/python-package

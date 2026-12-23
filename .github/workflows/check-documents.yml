@@ -1,0 +1,75 @@
+name: Check documents
+
+# Two checks on what a repository says about itself: CITATION.cff is valid and cites everyone who
+# authored or co-authored a commit (scripts/check_citation.py), and every to-do marker names the
+# issue that will resolve it (scripts/check_todos.py). Either can be turned off.
+on:
+  workflow_call:
+    inputs:
+      citation:
+        description: Check CITATION.cff
+        type: boolean
+        default: true
+      todos:
+        description: Check that to-do markers name an issue
+        type: boolean
+        default: true
+      todos-exclude:
+        description: Files and folders to leave out of the to-do check, separated by spaces
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  citation:
+    name: Citation file
+    if: inputs.citation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The whole history, to find everyone who wrote a commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The script comes from the commit of this repository that the caller pinned.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shared
+          persist-credentials: false
+          sparse-checkout: scripts/check_citation.py
+          sparse-checkout-cone-mode: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uvx cffconvert --validate --infile CITATION.cff
+      - run: uv run --no-project .shared/scripts/check_citation.py
+
+  todos:
+    name: To-do markers
+    if: inputs.todos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The script comes from the commit of this repository that the caller pinned.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .shared
+          persist-credentials: false
+          sparse-checkout: scripts/check_todos.py
+          sparse-checkout-cone-mode: false
+      - name: Each to-do marker names an issue
+        env:
+          EXCLUDE: ${{ inputs.todos-exclude }}
+        run: |
+          read -ra exclude <<< "$EXCLUDE"
+          python3 .shared/scripts/check_todos.py --exclude "${exclude[@]}"
